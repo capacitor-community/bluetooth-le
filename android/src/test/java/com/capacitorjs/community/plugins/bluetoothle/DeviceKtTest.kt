@@ -83,4 +83,24 @@ class DeviceKtTest : TestCase() {
 
         assertEquals(2, count)
     }
+
+    fun testEmptyDiscoveryRetryGrowsDelayThenGivesUp() {
+        val retry = EmptyDiscoveryRetry(maxRetries = 3, baseDelayMs = 300L)
+
+        assertEquals(300L, retry.nextDelay())
+        assertEquals(600L, retry.nextDelay())
+        assertEquals(900L, retry.nextDelay())
+        assertNull(retry.nextDelay())
+        assertNull(retry.nextDelay())
+    }
+
+    fun testEmptyDiscoveryRetryResetStartsOver() {
+        val retry = EmptyDiscoveryRetry(maxRetries = 1, baseDelayMs = 300L)
+        assertEquals(300L, retry.nextDelay())
+        assertNull(retry.nextDelay())
+
+        retry.reset()
+
+        assertEquals(300L, retry.nextDelay())
+    }
 }
