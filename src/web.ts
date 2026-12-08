@@ -376,16 +376,18 @@ export class BluetoothLeWeb extends WebPlugin implements BluetoothLePlugin {
         namePrefix: options?.namePrefix,
       });
     }
-    if ((options?.name || options?.namePrefix) && filters.length === 0) {
-      filters.push({
-        name: options.name,
-        namePrefix: options.namePrefix,
-      });
-    }
     for (const manufacturerData of options?.manufacturerData ?? []) {
       // Cast to any to avoid type incompatibility - conversion is handled in bleClient.ts
       filters.push({
         manufacturerData: [manufacturerData as any],
+        name: options?.name,
+        namePrefix: options?.namePrefix,
+      });
+    }
+    if ((options?.name || options?.namePrefix) && filters.length === 0) {
+      filters.push({
+        name: options.name,
+        namePrefix: options.namePrefix,
       });
     }
     // Note: Web Bluetooth API does not support service data in scan filters.
