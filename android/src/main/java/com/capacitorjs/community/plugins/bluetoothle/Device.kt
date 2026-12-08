@@ -81,6 +81,13 @@ internal fun gattStatusName(status: Int): String {
     }
 }
 
+/**
+ * The status of a failed read or write, for its error message. For an error the remote device
+ * returned, it is the ATT error code (e.g. 0x80-0x9F for application errors), which callers need
+ * to tell the device's own error responses apart.
+ */
+internal fun gattErrorStatus(status: Int): String = "status 0x%02x (%d)".format(status and 0xff, status)
+
 @SuppressLint("MissingPermission")
 class Device(
     private val context: Context,
@@ -268,7 +275,7 @@ class Device(
                     reject(key, "No data received while reading characteristic.")
                 }
             } else {
-                reject(key, "Reading characteristic failed.")
+                reject(key, "Reading characteristic failed, ${gattErrorStatus(status)}.")
             }
         }
 
@@ -286,7 +293,7 @@ class Device(
                 val value = bytesToString(data)
                 resolve(key, value)
             } else {
-                reject(key, "Reading characteristic failed.")
+                reject(key, "Reading characteristic failed, ${gattErrorStatus(status)}.")
             }
         }
 
@@ -298,7 +305,7 @@ class Device(
             if (status == BluetoothGatt.GATT_SUCCESS) {
                 resolve(key, "Characteristic successfully written.")
             } else {
-                reject(key, "Writing characteristic failed.")
+                reject(key, "Writing characteristic failed, ${gattErrorStatus(status)}.")
             }
 
         }
@@ -353,7 +360,7 @@ class Device(
                     reject(key, "No data received while reading descriptor.")
                 }
             } else {
-                reject(key, "Reading descriptor failed.")
+                reject(key, "Reading descriptor failed, ${gattErrorStatus(status)}.")
             }
         }
 
@@ -369,7 +376,7 @@ class Device(
                 val value = bytesToString(data)
                 resolve(key, value)
             } else {
-                reject(key, "Reading descriptor failed.")
+                reject(key, "Reading descriptor failed, ${gattErrorStatus(status)}.")
             }
         }
 
@@ -382,7 +389,7 @@ class Device(
             if (status == BluetoothGatt.GATT_SUCCESS) {
                 resolve(key, "Descriptor successfully written.")
             } else {
-                reject(key, "Writing descriptor failed.")
+                reject(key, "Writing descriptor failed, ${gattErrorStatus(status)}.")
             }
         }
     }
