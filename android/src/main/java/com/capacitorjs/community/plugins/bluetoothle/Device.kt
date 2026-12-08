@@ -66,6 +66,33 @@ internal class DisconnectNotifier {
     }
 }
 
+/**
+ * Counts the retries of a service discovery that reported success without any services.
+ * The delay grows with each retry, to give the link time to settle.
+ */
+internal class EmptyDiscoveryRetry(
+    private val maxRetries: Int = 3,
+    private val baseDelayMs: Long = 300L
+) {
+    private var retries = 0
+
+    /** Returns the delay before the next retry, or null when the retries are used up. */
+    @Synchronized
+    fun nextDelay(): Long? {
+        if (retries >= maxRetries) {
+            return null
+        }
+        retries++
+        return baseDelayMs * retries
+    }
+
+    /** Starts counting again for a new connection. */
+    @Synchronized
+    fun reset() {
+        retries = 0
+    }
+}
+
 /** Names the common GATT statuses reported by onConnectionStateChange. */
 internal fun gattStatusName(status: Int): String {
     return when (status) {
@@ -109,6 +136,10 @@ class Device(
     private val pendingBondKeys = Collections.newSetFromMap(ConcurrentHashMap<String, Boolean>())
     private var currentMtu = -1
     private var skipDescriptorDiscovery = false
+    // True once service discovery of the current connection returned services.
+    @Volatile
+    private var servicesDiscovered = false
+    private val emptyDiscoveryRetry = EmptyDiscoveryRetry()
     // Armed while a connection is live, so the disconnect event fires once per connection.
     private val disconnectNotifier = DisconnectNotifier()
 
@@ -216,6 +247,13 @@ class Device(
         override fun onServicesDiscovered(gatt: BluetoothGatt?, status: Int) {
             super.onServicesDiscovered(gatt, status)
             if (status == BluetoothGatt.GATT_SUCCESS) {
+                // Some stacks report a successful discovery with no services right after
+                // connecting. Resolving connect then leaves getServices() empty for good.
+                if (connectCallOngoing() && gatt?.services.isNullOrEmpty()) {
+                    retryEmptyDiscovery()
+                    return
+                }
+                servicesDiscovered = true
                 resolve("discoverServices", "Services discovered.")
                 if (connectCallOngoing()) {
                     // Try requesting a larger MTU. Maximally supported MTU will be selected.
@@ -235,7 +273,13 @@ class Device(
             } else {
                 Logger.debug(TAG, "MTU change failed: $mtu")
             }
-            resolve("connect", "Connected.")
+            // An MTU exchange the peer or the stack started can finish before service
+            // discovery does. Connect must not resolve until the services are known.
+            if (servicesDiscovered) {
+                resolve("connect", "Connected.")
+            } else {
+                Logger.debug(TAG, "MTU changed before services were discovered, connect stays pending.")
+            }
         }
 
         override fun onReadRemoteRssi(gatt: BluetoothGatt?, rssi: Int, status: Int) {
@@ -407,6 +451,8 @@ class Device(
             resolve(key, "Already connected.")
             return
         }
+        servicesDiscovered = false
+        emptyDiscoveryRetry.reset()
         // A new connection attempt: allow one disconnect event for it.
         disconnectNotifier.reset()
         bluetoothGatt?.close()
@@ -431,6 +477,32 @@ class Device(
             )
         }
         setConnectionTimeout(key, "Connection timeout.", bluetoothGatt, timeout)
+    }
+
+    /**
+     * Runs service discovery again after clearing the GATT cache, with a growing delay. When
+     * the services stay empty the connection is dropped, so the next connect starts clean
+     * instead of resolving "Already connected." with the same empty list.
+     */
+    private fun retryEmptyDiscovery() {
+        val delay = emptyDiscoveryRetry.nextDelay()
+        if (delay == null) {
+            Logger.debug(TAG, "Service discovery returned no services, giving up.")
+            bluetoothGatt?.disconnect()
+            close("Service discovery returned no services.")
+            return
+        }
+        Logger.debug(TAG, "Service discovery returned no services, retrying in $delay ms.")
+        val gatt = bluetoothGatt
+        mainHandler.postDelayed({
+            if (bluetoothGatt === gatt && gatt != null && connectCallOngoing()) {
+                refreshDeviceCache()
+                if (!gatt.discoverServices()) {
+                    gatt.disconnect()
+                    close("Starting service discovery failed.")
+                }
+            }
+        }, delay)
     }
 
     private fun connectCallOngoing(): Boolean {
