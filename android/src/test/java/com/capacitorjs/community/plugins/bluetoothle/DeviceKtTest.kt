@@ -19,6 +19,17 @@ class DeviceKtTest : TestCase() {
         assertEquals("status 0x85 (133)", gattErrorStatus(133))
     }
 
+    fun testGattFailureMessageKeepsTheOriginalMessage() {
+        assertEquals(
+            "Reading characteristic failed. status 0x83 (131).",
+            gattFailureMessage("Reading characteristic failed.", 0x83)
+        )
+        assertEquals(
+            "Reading RSSI failed. status 0x05 (5).",
+            gattFailureMessage("Reading RSSI failed.", BluetoothGatt.GATT_INSUFFICIENT_AUTHENTICATION)
+        )
+    }
+
     fun testTimeoutHandlerFiresWhileRegistered() {
         val timeoutMap = ConcurrentHashMap<String, TimeoutHandler>()
         var didRun = false

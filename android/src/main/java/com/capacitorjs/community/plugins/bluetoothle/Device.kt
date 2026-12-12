@@ -88,6 +88,12 @@ internal fun gattStatusName(status: Int): String {
  */
 internal fun gattErrorStatus(status: Int): String = "status 0x%02x (%d)".format(status and 0xff, status)
 
+/**
+ * The message for a failed GATT operation: the original message, kept exactly as it was so
+ * existing string matches keep working, followed by the status of the failure.
+ */
+internal fun gattFailureMessage(message: String, status: Int): String = "$message ${gattErrorStatus(status)}."
+
 @SuppressLint("MissingPermission")
 class Device(
     private val context: Context,
@@ -229,8 +235,8 @@ class Device(
                     requestMtu(REQUEST_MTU)
                 }
             } else {
-                reject("discoverServices", "Service discovery failed.")
-                reject("connect", "Service discovery failed.")
+                reject("discoverServices", gattFailureMessage("Service discovery failed.", status))
+                reject("connect", gattFailureMessage("Service discovery failed.", status))
             }
         }
 
@@ -240,7 +246,7 @@ class Device(
                 currentMtu = mtu
                 Logger.debug(TAG, "MTU changed: $mtu")
             } else {
-                Logger.debug(TAG, "MTU change failed: $mtu")
+                Logger.debug(TAG, "MTU change failed: $mtu, ${gattErrorStatus(status)}")
             }
             resolve("connect", "Connected.")
         }
@@ -251,7 +257,7 @@ class Device(
             if (status == BluetoothGatt.GATT_SUCCESS) {
                 resolve(key, rssi.toString())
             } else {
-                reject(key, "Reading RSSI failed.")
+                reject(key, gattFailureMessage("Reading RSSI failed.", status))
             }
         }
 
@@ -275,7 +281,7 @@ class Device(
                     reject(key, "No data received while reading characteristic.")
                 }
             } else {
-                reject(key, "Reading characteristic failed, ${gattErrorStatus(status)}.")
+                reject(key, gattFailureMessage("Reading characteristic failed.", status))
             }
         }
 
@@ -293,7 +299,7 @@ class Device(
                 val value = bytesToString(data)
                 resolve(key, value)
             } else {
-                reject(key, "Reading characteristic failed, ${gattErrorStatus(status)}.")
+                reject(key, gattFailureMessage("Reading characteristic failed.", status))
             }
         }
 
@@ -305,7 +311,7 @@ class Device(
             if (status == BluetoothGatt.GATT_SUCCESS) {
                 resolve(key, "Characteristic successfully written.")
             } else {
-                reject(key, "Writing characteristic failed, ${gattErrorStatus(status)}.")
+                reject(key, gattFailureMessage("Writing characteristic failed.", status))
             }
 
         }
@@ -360,7 +366,7 @@ class Device(
                     reject(key, "No data received while reading descriptor.")
                 }
             } else {
-                reject(key, "Reading descriptor failed, ${gattErrorStatus(status)}.")
+                reject(key, gattFailureMessage("Reading descriptor failed.", status))
             }
         }
 
@@ -376,7 +382,7 @@ class Device(
                 val value = bytesToString(data)
                 resolve(key, value)
             } else {
-                reject(key, "Reading descriptor failed, ${gattErrorStatus(status)}.")
+                reject(key, gattFailureMessage("Reading descriptor failed.", status))
             }
         }
 
@@ -389,7 +395,7 @@ class Device(
             if (status == BluetoothGatt.GATT_SUCCESS) {
                 resolve(key, "Descriptor successfully written.")
             } else {
-                reject(key, "Writing descriptor failed, ${gattErrorStatus(status)}.")
+                reject(key, gattFailureMessage("Writing descriptor failed.", status))
             }
         }
     }
