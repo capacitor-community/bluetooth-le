@@ -139,7 +139,11 @@ class Device(
     // True once service discovery of the current connection returned services.
     @Volatile
     private var servicesDiscovered = false
+    private var requireServices = true
     private val emptyDiscoveryRetry = EmptyDiscoveryRetry()
+    // The scheduled retry of an empty service discovery, kept so it can be cancelled.
+    @Volatile
+    private var emptyDiscoveryRetryRunnable: Runnable? = null
     // Armed while a connection is live, so the disconnect event fires once per connection.
     private val disconnectNotifier = DisconnectNotifier()
 
@@ -191,9 +195,11 @@ class Device(
      */
     fun close(reason: String) {
         val gatt = bluetoothGatt
-        // A device that was still connecting never reached a connected state, so it has no
-        // disconnect to report. Its pending connect call is rejected below.
-        val wasConnected = connectionState == STATE_CONNECTED
+        // A device whose connect call is still pending was never reported as connected, so it
+        // has no disconnect to report. That includes a link that is up while its services are
+        // still being discovered. The pending connect call is rejected below.
+        val wasConnected = connectionState == STATE_CONNECTED && !connectCallOngoing()
+        cancelEmptyDiscoveryRetry()
         bluetoothGatt = null
         connectionState = STATE_DISCONNECTED
         try {
@@ -249,8 +255,8 @@ class Device(
             if (status == BluetoothGatt.GATT_SUCCESS) {
                 // Some stacks report a successful discovery with no services right after
                 // connecting. Resolving connect then leaves getServices() empty for good.
-                if (connectCallOngoing() && gatt?.services.isNullOrEmpty()) {
-                    retryEmptyDiscovery()
+                if (requireServices && connectCallOngoing() && gatt?.services.isNullOrEmpty()) {
+                    retryEmptyDiscovery(gatt)
                     return
                 }
                 servicesDiscovered = true
@@ -275,7 +281,7 @@ class Device(
             }
             // An MTU exchange the peer or the stack started can finish before service
             // discovery does. Connect must not resolve until the services are known.
-            if (servicesDiscovered) {
+            if (servicesDiscovered || !requireServices) {
                 resolve("connect", "Connected.")
             } else {
                 Logger.debug(TAG, "MTU changed before services were discovered, connect stays pending.")
@@ -442,15 +448,21 @@ class Device(
      * - request MTU
      */
     fun connect(
-        timeout: Long, skipDescriptorDiscovery: Boolean, callback: (CallbackResponse) -> Unit
+        timeout: Long,
+        skipDescriptorDiscovery: Boolean,
+        requireServices: Boolean,
+        callback: (CallbackResponse) -> Unit
     ) {
         val key = "connect"
         this.skipDescriptorDiscovery = skipDescriptorDiscovery
+        this.requireServices = requireServices
         callbackMap[key] = callback
-        if (isConnected()) {
+        // A link that is up while its services are still being discovered isn't usable yet.
+        if (isConnected() && (servicesDiscovered || !requireServices)) {
             resolve(key, "Already connected.")
             return
         }
+        cancelEmptyDiscoveryRetry()
         servicesDiscovered = false
         emptyDiscoveryRetry.reset()
         // A new connection attempt: allow one disconnect event for it.
@@ -484,25 +496,41 @@ class Device(
      * the services stay empty the connection is dropped, so the next connect starts clean
      * instead of resolving "Already connected." with the same empty list.
      */
-    private fun retryEmptyDiscovery() {
+    private fun retryEmptyDiscovery(gatt: BluetoothGatt?) {
         val delay = emptyDiscoveryRetry.nextDelay()
         if (delay == null) {
             Logger.debug(TAG, "Service discovery returned no services, giving up.")
-            bluetoothGatt?.disconnect()
+            gatt?.disconnect()
             close("Service discovery returned no services.")
             return
         }
         Logger.debug(TAG, "Service discovery returned no services, retrying in $delay ms.")
-        val gatt = bluetoothGatt
-        mainHandler.postDelayed({
-            if (bluetoothGatt === gatt && gatt != null && connectCallOngoing()) {
-                refreshDeviceCache()
+        val retry = Runnable {
+            if (gatt != null && bluetoothGatt === gatt && connectCallOngoing()) {
+                refreshDeviceCache(gatt)
                 if (!gatt.discoverServices()) {
                     gatt.disconnect()
                     close("Starting service discovery failed.")
                 }
             }
-        }, delay)
+        }
+        emptyDiscoveryRetryRunnable = retry
+        emptyDiscoveryRetryHandler().postDelayed(retry, delay)
+    }
+
+    /**
+     * From API 26 the retry runs on the callbacks thread, which orders it with the GATT
+     * callbacks and drops it when the thread quits. Older versions have no such thread.
+     */
+    private fun emptyDiscoveryRetryHandler(): Handler {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) callbacksHandler else mainHandler
+    }
+
+    private fun cancelEmptyDiscoveryRetry() {
+        emptyDiscoveryRetryRunnable?.let { retry ->
+            emptyDiscoveryRetryHandler().removeCallbacks(retry)
+        }
+        emptyDiscoveryRetryRunnable = null
     }
 
     private fun connectCallOngoing(): Boolean {
@@ -651,13 +679,13 @@ class Device(
         setTimeout(key, "Service discovery timeout.", timeout)
     }
 
-    private fun refreshDeviceCache(): Boolean {
+    private fun refreshDeviceCache(gatt: BluetoothGatt? = bluetoothGatt): Boolean {
         var result = false
 
         try {
-            if (bluetoothGatt != null) {
-                val refresh = bluetoothGatt!!.javaClass.getMethod("refresh")
-                result = (refresh.invoke(bluetoothGatt) as Boolean)
+            if (gatt != null) {
+                val refresh = gatt.javaClass.getMethod("refresh")
+                result = (refresh.invoke(gatt) as Boolean)
             }
         } catch (e: Exception) {
             Logger.error(TAG, "Error while refreshing device cache: ${e.localizedMessage}", e)
@@ -925,6 +953,7 @@ class Device(
         timeout: Long,
     ) {
         startTimeout(key, timeout) {
+            cancelEmptyDiscoveryRetry()
             connectionState = STATE_DISCONNECTED
             gatt?.disconnect()
             gatt?.close()
