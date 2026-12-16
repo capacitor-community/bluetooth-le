@@ -2,6 +2,27 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [9.0.0](https://github.com/capacitor-community/bluetooth-le/compare/v8.4.0...v9.0.0) (2026-12-16)
+
+
+### ⚠ BREAKING CHANGES
+
+* plugin to capacitor 9 general release (#828)
+
+### Features
+
+* plugin to capacitor 9 general release ([#828](https://github.com/capacitor-community/bluetooth-le/issues/828)) ([1f478e4](https://github.com/capacitor-community/bluetooth-le/commit/1f478e477237e43ec08fa168f3fed45e5f7f43cb))
+
+
+### Bug Fixes
+
+* **android:** address review of the empty service discovery retry ([8315d47](https://github.com/capacitor-community/bluetooth-le/commit/8315d47f183acb14f903bf94800ecf1949d4d939))
+* **android:** address the review feedback on the GATT status messages ([439398a](https://github.com/capacitor-community/bluetooth-le/commit/439398a73676a45f6c21216be6feaf0870e768ab)), closes [#835](https://github.com/capacitor-community/bluetooth-le/issues/835)
+* **android:** include the GATT status when a read or write fails ([4eab246](https://github.com/capacitor-community/bluetooth-le/commit/4eab24659be18d768e76eacde17a9f2842b9592b))
+* **android:** keep the capacitor 9 naming for the core version ([6fbace2](https://github.com/capacitor-community/bluetooth-le/commit/6fbace232c6bf21e26bb95dfaf3ef9fbf078bf7f)), closes [#828](https://github.com/capacitor-community/bluetooth-le/issues/828)
+* **android:** keep the disconnect event off a connection that never completed ([6a82286](https://github.com/capacitor-community/bluetooth-le/commit/6a822863bcea4da1c400296bb8843c0a7f894dc0))
+* **android:** retry a service discovery that returns no services before resolving connect ([b55c888](https://github.com/capacitor-community/bluetooth-le/commit/b55c888093156f750d31c2987362973f2910f3b7))
+
 ## [8.4.0](https://github.com/capacitor-community/bluetooth-le/compare/v8.3.0...v8.4.0) (2026-11-18)
 
 
