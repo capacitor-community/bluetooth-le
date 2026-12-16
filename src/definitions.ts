@@ -248,6 +248,8 @@ export interface ConnectClientOptions extends TimeoutOptions {
    * few times, and `connect` rejects if the services stay empty. Set this to
    * `false` to restore the behavior of earlier versions, where `connect` could
    * resolve with an empty list of services.
+   * The services are always discovered; this option only decides whether `connect`
+   * waits for them, so `skipDescriptorDiscovery` does not change that.
    * It has no effect on iOS and web.
    * @default true
    */

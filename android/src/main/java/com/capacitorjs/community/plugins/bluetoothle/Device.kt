@@ -64,6 +64,11 @@ internal class DisconnectNotifier {
     fun reset() {
         notified.set(false)
     }
+
+    /** Stops the disconnect event for this connection without emitting one. */
+    fun suppress() {
+        notified.set(true)
+    }
 }
 
 /**
@@ -500,6 +505,8 @@ class Device(
         val delay = emptyDiscoveryRetry.nextDelay()
         if (delay == null) {
             Logger.debug(TAG, "Service discovery returned no services, giving up.")
+            // The connection never completed: the caller gets the rejection only.
+            disconnectNotifier.suppress()
             gatt?.disconnect()
             close("Service discovery returned no services.")
             return
@@ -509,6 +516,7 @@ class Device(
             if (gatt != null && bluetoothGatt === gatt && connectCallOngoing()) {
                 refreshDeviceCache(gatt)
                 if (!gatt.discoverServices()) {
+                    disconnectNotifier.suppress()
                     gatt.disconnect()
                     close("Starting service discovery failed.")
                 }
