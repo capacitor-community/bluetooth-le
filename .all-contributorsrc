@@ -314,6 +314,15 @@
       "contributions": [
         "code"
       ]
+    },
+    {
+      "login": "TanGrumser",
+      "name": "Tan Feißt",
+      "avatar_url": "https://avatars.githubusercontent.com/u/26547759?v=4",
+      "profile": "https://github.com/TanGrumser",
+      "contributions": [
+        "code"
+      ]
     }
   ],
   "badgeTemplate": "<a href=\"#contributors-\"><img src=\"https://img.shields.io/badge/all%20contributors-<%= contributors.length %>-orange?style=flat-square\" /></a>",
