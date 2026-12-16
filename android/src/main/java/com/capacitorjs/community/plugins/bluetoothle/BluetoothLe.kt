@@ -522,7 +522,8 @@ class BluetoothLe : Plugin() {
         val device = getOrCreateDevice(call) ?: return
         val timeout = call.getFloat("timeout", CONNECTION_TIMEOUT)!!.toLong()
         val skipDescriptorDiscovery = call.getBoolean("skipDescriptorDiscovery", false)!!
-        device.connect(timeout, skipDescriptorDiscovery) { response ->
+        val requireServices = call.getBoolean("requireServices", true)!!
+        device.connect(timeout, skipDescriptorDiscovery, requireServices) { response ->
             run {
                 if (response.success) {
                     call.resolve()

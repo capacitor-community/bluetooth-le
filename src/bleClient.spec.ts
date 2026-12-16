@@ -226,6 +226,11 @@ describe('BleClient', () => {
     expect(BluetoothLe.connect).toHaveBeenCalledWith({ deviceId: mockDevice.deviceId, services });
   });
 
+  it('should run connect with requireServices', async () => {
+    await BleClient.connect(mockDevice.deviceId, () => undefined, { requireServices: false });
+    expect(BluetoothLe.connect).toHaveBeenCalledWith({ deviceId: mockDevice.deviceId, requireServices: false });
+  });
+
   it('should run createBond', async () => {
     await BleClient.createBond(mockDevice.deviceId);
     expect(BluetoothLe.createBond).toHaveBeenCalledWith({ deviceId: mockDevice.deviceId });
