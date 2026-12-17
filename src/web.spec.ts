@@ -93,6 +93,18 @@ describe('BluetoothLe web', () => {
     });
   });
 
+  it('should keep name and namePrefix in manufacturerData filters', async () => {
+    const mockDevice: Partial<BluetoothDevice> = { id: '123', name: 'abc device' };
+    mockBluetooth.requestDevice.mockReturnValue(mockDevice);
+    const manufacturerData = [{ companyIdentifier: 0x02ff }];
+    await BluetoothLe.requestDevice({ namePrefix: 'abc', manufacturerData });
+    expect(mockBluetooth.requestDevice).toHaveBeenCalledWith({
+      filters: [{ manufacturerData: [{ companyIdentifier: 0x02ff }], name: undefined, namePrefix: 'abc' }],
+      optionalServices: undefined,
+      acceptAllDevices: false,
+    });
+  });
+
   it('should run requestLEScan', async () => {
     await BluetoothLe.requestLEScan();
     expect(mockBluetooth.removeEventListener).toHaveBeenCalledWith(
